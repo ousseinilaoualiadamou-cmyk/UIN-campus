@@ -1,34 +1,31 @@
 #include "uincampus/regles.hpp"
+
 namespace uin {
+
 Mention mentionPour(double moyenne) {
-  if (moyenne < seuilValidation) {
-    return Mention::Ajourne;
+  int rang{0};
+  for (double seuil : seuilsMentions) {
+    if (moyenne >= seuil) {
+      ++rang;
+    }
   }
-  if (moyenne < 12.0) {
-    return Mention::Passable;
-  }
-  if (moyenne < 14.0) {
-    return Mention::AssezBien;
-  }
-  if (moyenne < 16.0) {
-    return Mention::Bien;
-  }
-  return Mention::TresBien;
+  return static_cast<Mention>(rang);
 }
+
 std::string_view libelle(Mention mention) {
-  using enum Mention;
   switch (mention) {
-  case Ajourne:
+  case Mention::Ajourne:
     return "Ajourné";
-  case Passable:
+  case Mention::Passable:
     return "Passable";
-  case AssezBien:
+  case Mention::AssezBien:
     return "Assez bien";
-  case Bien:
+  case Mention::Bien:
     return "Bien";
-  case TresBien:
+  case Mention::TresBien:
     return "Très bien";
   }
-  return "Inconnue";
+  return "Ajourné";
 }
+
 } // namespace uin

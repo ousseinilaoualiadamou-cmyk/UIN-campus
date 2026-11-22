@@ -1,40 +1,88 @@
+#include "uincampus/calculs.hpp"
+#include "uincampus/regles.hpp"
 #include "uincampus/saisie.hpp"
+#include "uincampus/version.hpp"
 
 #include <cstdlib>
+#include <format>
+#include <iostream>
+#include <print>
+#include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
-int main() {
-  std::vector<double> notes;
-  int choix{};
+namespace {
 
-  do {
-    choix = carnet::afficherMenu();
-    switch (choix) {
-    case 1:
-      carnet::ajouter(notes);
-      break;
-    case 2:
-      carnet::afficherNotes(notes);
-      break;
-    case 3:
-      carnet::modifier(notes);
-      break;
-    case 4:
-      carnet::supprimer(notes);
-      break;
-    case 5:
-      carnet::trierNotes(notes);
-      break;
-    case 6:
-      carnet::afficherStatistiques(notes);
-      break;
-    case 7:
-      carnet::appliquerBonusNotes(notes);
-      break;
-    default:
-      break;
+enum class Suite { Continuer, Terminer, Erreur };
+
+void afficherAide() {
+  std::println("Usage : uin-campus [--aide]");
+  std::println(
+      "Relevé d'un étudiant : moyenne pondérée, statistiques et mention.");
+}
+
+Suite traiterOptions(std::span<char *> args) {
+  for (std::size_t i{1}; i < args.size(); ++i) {
+    const std::string_view option{args[i]};
+    if (option == "--aide") {
+      afficherAide();
+      return Suite::Terminer;
     }
-  } while (choix != 0);
+    std::println(stderr, "Option inconnue : {}", option);
+    afficherAide();
+    return Suite::Erreur;
+  }
+  return Suite::Continuer;
+}
+
+void afficherLigne(std::string_view libelle, std::string_view valeur) {
+  std::println("{:<24}{:>20}", libelle, valeur);
+}
+
+} // namespace
+
+int main(int argc, char *argv[]) {
+  switch (traiterOptions(std::span{argv, static_cast<std::size_t>(argc)})) {
+  case Suite::Terminer:
+    return EXIT_SUCCESS;
+  case Suite::Erreur:
+    return EXIT_FAILURE;
+  case Suite::Continuer:
+    break;
+  }
+
+  std::println("UIN-Campus {} — Relevé d'un étudiant\n", uin::version());
+
+  const std::string nom = uin::lireTexte("Nom de l'étudiant : ");
+  const int nbUE = uin::lireEntier("Nombre d'UE (1-10) : ", 1, 10);
+
+  std::vector<double> notes;
+  std::vector<double> coefficients;
+  notes.reserve(static_cast<std::size_t>(nbUE));
+  coefficients.reserve(static_cast<std::size_t>(nbUE));
+
+  for (int i{1}; i <= nbUE; ++i) {
+    notes.push_back(uin::lireNote(std::format("  Note de l'UE {} : ", i)));
+    coefficients.push_back(static_cast<double>(
+        uin::lireEntier(std::format("  Coefficient de l'UE {} : ", i), 1, 10)));
+  }
+
+  const double moyenneGenerale =
+      uin::arrondir(uin::moyenne(notes, coefficients));
+  const auto [mini, maxi, moyenneSimple, ecartType] =
+      uin::calculerStatistiques(notes);
+  const int validees = uin::compterValidees(notes);
+
+  std::println("\n{:-<44}", "");
+  afficherLigne("Étudiant", nom);
+  afficherLigne("Moyenne pondérée", std::format("{:.2f}", moyenneGenerale));
+  afficherLigne("Moyenne simple", std::format("{:.2f}", moyenneSimple));
+  afficherLigne("Note min / max", std::format("{:.2f} / {:.2f}", mini, maxi));
+  afficherLigne("Écart-type", std::format("{:.2f}", ecartType));
+  afficherLigne("UE validées", std::format("{} / {}", validees, nbUE));
+  afficherLigne("Mention", uin::libelle(uin::mentionPour(moyenneGenerale)));
+  std::println("{:-<44}", "");
 
   return EXIT_SUCCESS;
 }
