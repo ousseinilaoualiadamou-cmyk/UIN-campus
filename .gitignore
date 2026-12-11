@@ -1,2 +1,9 @@
 build/
 compile_commands.json
+tp6/a_bibliotheques/*.o
+tp6/a_bibliotheques/*.a
+tp6/a_bibliotheques/*.so
+tp6/a_bibliotheques/test_*
+tp6/b_modules/*.o
+tp6/b_modules/test_module
+tp6/b_modules/gcm.cache/
