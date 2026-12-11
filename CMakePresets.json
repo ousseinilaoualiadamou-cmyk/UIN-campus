@@ -1,29 +1,32 @@
 {
-"version": 6,
-"configurePresets": [
-{
-"name": "debug",
-"displayName": "Debug avec sanitizers",
-"generator": "Ninja",
-"binaryDir": "${sourceDir}/build/debug",
-"cacheVariables": {
-"CMAKE_BUILD_TYPE": "Debug",
-"UIN_ACTIVER_SANITIZERS": "ON"
-}
-},
-{
-"name": "release",
-"displayName": "Release",
-"generator": "Ninja",
-"binaryDir": "${sourceDir}/build/release",
-"cacheVariables": {
-"CMAKE_BUILD_TYPE": "Release"
-}
-}
-],
-"buildPresets": [
-{ "name": "debug",
-"configurePreset": "debug" },
-{ "name": "release", "configurePreset": "release" }
-]
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "debug",
+      "displayName": "Debug avec sanitizers",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_COMPILER": "g++-14",
+        "CMAKE_C_COMPILER": "gcc-14",
+        "UIN_ACTIVER_SANITIZERS": "ON"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "g++-14",
+        "CMAKE_C_COMPILER": "gcc-14"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "debug", "configurePreset": "debug" },
+    { "name": "release", "configurePreset": "release" }
+  ]
 }

@@ -1,88 +1,85 @@
-#include "uincampus/calculs.hpp"
+#include <cstdlib>
+#include <print>
+#include <span>
+#include <string_view>
+#include <vector>
+
 #include "uincampus/regles.hpp"
 #include "uincampus/saisie.hpp"
 #include "uincampus/version.hpp"
 
-#include <cstdlib>
-#include <format>
-#include <iostream>
-#include <print>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
-
-namespace {
-
-enum class Suite { Continuer, Terminer, Erreur };
-
 void afficherAide() {
-  std::println("Usage : uin-campus [--aide]");
+  std::println("Usage : uincampus [options]");
   std::println(
-      "Relevé d'un étudiant : moyenne pondérée, statistiques et mention.");
+      "  --version     affiche la version et les informations de construction");
+  std::println("  --aide        affiche cette aide");
+  std::println("  --interactif  mode interactif");
+  std::println("  --seuil <moyenne> <seuil>  teste si admis");
 }
-
-Suite traiterOptions(std::span<char *> args) {
-  for (std::size_t i{1}; i < args.size(); ++i) {
-    const std::string_view option{args[i]};
-    if (option == "--aide") {
-      afficherAide();
-      return Suite::Terminer;
-    }
-    std::println(stderr, "Option inconnue : {}", option);
-    afficherAide();
-    return Suite::Erreur;
-  }
-  return Suite::Continuer;
-}
-
-void afficherLigne(std::string_view libelle, std::string_view valeur) {
-  std::println("{:<24}{:>20}", libelle, valeur);
-}
-
-} // namespace
 
 int main(int argc, char *argv[]) {
-  switch (traiterOptions(std::span{argv, static_cast<std::size_t>(argc)})) {
-  case Suite::Terminer:
+  std::vector<std::string_view> arguments;
+  for (int i = 0; i < argc; ++i)
+    arguments.emplace_back(argv[i]);
+
+  if (arguments.size() <= 1) {
+    afficherAide();
     return EXIT_SUCCESS;
-  case Suite::Erreur:
-    return EXIT_FAILURE;
-  case Suite::Continuer:
-    break;
   }
 
-  std::println("UIN-Campus {} — Relevé d'un étudiant\n", uin::version());
-
-  const std::string nom = uin::lireTexte("Nom de l'étudiant : ");
-  const int nbUE = uin::lireEntier("Nombre d'UE (1-10) : ", 1, 10);
-
-  std::vector<double> notes;
-  std::vector<double> coefficients;
-  notes.reserve(static_cast<std::size_t>(nbUE));
-  coefficients.reserve(static_cast<std::size_t>(nbUE));
-
-  for (int i{1}; i <= nbUE; ++i) {
-    notes.push_back(uin::lireNote(std::format("  Note de l'UE {} : ", i)));
-    coefficients.push_back(static_cast<double>(
-        uin::lireEntier(std::format("  Coefficient de l'UE {} : ", i), 1, 10)));
+  if (arguments[1] == "--version") {
+    std::println("Version {}", uin::version());
+    std::println("{}", uin::informationsConstruction());
+    return EXIT_SUCCESS;
   }
 
-  const double moyenneGenerale =
-      uin::arrondir(uin::moyenne(notes, coefficients));
-  const auto [mini, maxi, moyenneSimple, ecartType] =
-      uin::calculerStatistiques(notes);
-  const int validees = uin::compterValidees(notes);
+  if (arguments[1] == "--aide") {
+    afficherAide();
+    return EXIT_SUCCESS;
+  }
 
-  std::println("\n{:-<44}", "");
-  afficherLigne("Étudiant", nom);
-  afficherLigne("Moyenne pondérée", std::format("{:.2f}", moyenneGenerale));
-  afficherLigne("Moyenne simple", std::format("{:.2f}", moyenneSimple));
-  afficherLigne("Note min / max", std::format("{:.2f} / {:.2f}", mini, maxi));
-  afficherLigne("Écart-type", std::format("{:.2f}", ecartType));
-  afficherLigne("UE validées", std::format("{} / {}", validees, nbUE));
-  afficherLigne("Mention", uin::libelle(uin::mentionPour(moyenneGenerale)));
-  std::println("{:-<44}", "");
+  if (arguments[1] == "--interactif") {
+    const int seuil = uin::lireEntier("Entrez le seuil de reussite : ", 0, 20);
+    const int nb = uin::lireEntier("Combien de notes ? ", 1, 20);
 
-  return EXIT_SUCCESS;
+    std::vector<double> notes;
+    for (int i = 0; i < nb; ++i) {
+      notes.push_back(uin::lireNote("Entrez la note : "));
+    }
+
+    double somme = 0;
+    for (double n : notes)
+      somme += n;
+    const double moyenne = somme / static_cast<double>(notes.size());
+    std::println("Moyenne : {:.2f}", moyenne);
+    std::println("Mention : {}", uin::libelle(uin::mentionPour(moyenne)));
+
+    if (moyenne >= seuil) {
+      std::println("Admis");
+    } else {
+      std::println("Non admis");
+    }
+    return EXIT_SUCCESS;
+  }
+
+  if (arguments[1] == "--seuil") {
+    if (arguments.size() < 4) {
+      std::println(stderr, "Usage : uincampus --seuil <moyenne> <seuil>");
+      return EXIT_FAILURE;
+    }
+    const double moyenne = std::stod(std::string(arguments[2]));
+    const int seuil = std::stoi(std::string(arguments[3]));
+
+    std::println("Mention : {}", uin::libelle(uin::mentionPour(moyenne)));
+    if (moyenne >= seuil) {
+      std::println("Admis");
+    } else {
+      std::println("Non admis");
+    }
+    return EXIT_SUCCESS;
+  }
+
+  std::println(stderr, "Option inconnue : {}", arguments[1]);
+  afficherAide();
+  return EXIT_FAILURE;
 }
