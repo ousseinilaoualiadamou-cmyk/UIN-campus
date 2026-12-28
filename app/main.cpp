@@ -1,85 +1,116 @@
+#include "uincampus/uincampus.hpp"
+
 #include <cstdlib>
+#include <exception>
+#include <format>
 #include <print>
 #include <span>
+#include <string>
 #include <string_view>
-#include <vector>
 
-#include "uincampus/regles.hpp"
-#include "uincampus/saisie.hpp"
-#include "uincampus/version.hpp"
+namespace {
+
+enum class Suite { Continuer, Terminer, Erreur };
 
 void afficherAide() {
   std::println("Usage : uincampus [options]");
-  std::println(
-      "  --version     affiche la version et les informations de construction");
-  std::println("  --aide        affiche cette aide");
-  std::println("  --interactif  mode interactif");
-  std::println("  --seuil <moyenne> <seuil>  teste si admis");
+  std::println("\nOptions :");
+  std::println("  -h, --help     Afficher cette aide");
+  std::println("  -v, --version  Afficher la version");
 }
 
+[[nodiscard]] Suite traiterOptions(std::span<char *> args) {
+  for (std::size_t i = 1; i < args.size(); ++i) {
+    const std::string_view option{args[i]};
+
+    if (option == "-h" || option == "--help") {
+      afficherAide();
+      return Suite::Terminer;
+    }
+
+    if (option == "-v" || option == "--version") {
+      std::println("UIN-Campus {}", uin::version());
+      return Suite::Terminer;
+    }
+
+    std::println(stderr, "Option inconnue : {}", option);
+    afficherAide();
+    return Suite::Erreur;
+  }
+
+  return Suite::Continuer;
+}
+
+void afficherReleve(const uin::Etudiant &etudiant) {
+  std::println("\n{:=<72}", "");
+  std::println("Relevé de notes — {} ({})", etudiant.nomComplet(),
+               etudiant.matricule());
+  std::println("{:=<72}", "");
+  std::println("{:<8} {:<30} {:>5} {:>8} {:>6} {}", "Code", "Intitulé", "Coef",
+               "Crédits", "Note", "Statut");
+  std::println("{:-<72}", "");
+
+  for (const auto &[ue, note] : etudiant.resultats()) {
+    std::println("{:<8} {:<30} {:>5} {:>8} {:>6.2f} {}", ue.code(),
+                 ue.intitule(), ue.coefficient(), ue.credits(), note.valeur(),
+                 note.estValidante() ? "Validée" : "Non validée");
+  }
+
+  std::println("{:-<72}", "");
+
+  if (etudiant.aDesResultats()) {
+    std::println("Moyenne : {:.2f}\nCrédits : {} / {}\nMention : {}",
+                 uin::arrondir(etudiant.moyenne()), etudiant.creditsObtenus(),
+                 etudiant.creditsInscrits(), uin::libelle(etudiant.mention()));
+  }
+}
+
+[[nodiscard]] uin::UE saisirUE(int numero) {
+  std::println("\nUE {}", numero);
+
+  // Dans une liste entre accolades, les arguments sont évalués de gauche à
+  // droite : les questions sont donc posées dans l'ordre.
+  return uin::UE{
+      uin::lireTexteNonVide(" Code : "),
+      uin::lireTexteNonVide(" Intitulé : "),
+      uin::lireEntier(" Crédits (1 à 30) : ", 1, 30),
+      static_cast<double>(uin::lireEntier(" Coefficient (1 à 10) : ", 1, 10)),
+  };
+}
+
+} // namespace
+
 int main(int argc, char *argv[]) {
-  std::vector<std::string_view> arguments;
-  for (int i = 0; i < argc; ++i)
-    arguments.emplace_back(argv[i]);
-
-  if (arguments.size() <= 1) {
-    afficherAide();
+  switch (traiterOptions(std::span{argv, static_cast<std::size_t>(argc)})) {
+  case Suite::Terminer:
     return EXIT_SUCCESS;
+  case Suite::Erreur:
+    return EXIT_FAILURE;
+  case Suite::Continuer:
+    break;
   }
 
-  if (arguments[1] == "--version") {
-    std::println("Version {}", uin::version());
-    std::println("{}", uin::informationsConstruction());
-    return EXIT_SUCCESS;
-  }
+  try {
+    std::println("UIN-Campus {} — Relevé d'un étudiant\n", uin::version());
 
-  if (arguments[1] == "--aide") {
-    afficherAide();
-    return EXIT_SUCCESS;
-  }
+    const std::string matricule = uin::lireTexteNonVide("Matricule : ");
+    const std::string nom = uin::lireTexteNonVide("Nom : ");
+    const std::string prenom = uin::lireTexteNonVide("Prénom : ");
 
-  if (arguments[1] == "--interactif") {
-    const int seuil = uin::lireEntier("Entrez le seuil de reussite : ", 0, 20);
-    const int nb = uin::lireEntier("Combien de notes ? ", 1, 20);
+    uin::Etudiant etudiant{matricule, nom, prenom};
 
-    std::vector<double> notes;
-    for (int i = 0; i < nb; ++i) {
-      notes.push_back(uin::lireNote("Entrez la note : "));
+    const int nbUE = uin::lireEntier("Nombre d'UE (1 à 30) : ", 1, 30);
+
+    for (int i{1}; i <= nbUE; ++i) {
+      const uin::UE ue = saisirUE(i);
+      etudiant.enregistrerResultat(ue, uin::Note{uin::lireNote(" Note : ")});
     }
 
-    double somme = 0;
-    for (double n : notes)
-      somme += n;
-    const double moyenne = somme / static_cast<double>(notes.size());
-    std::println("Moyenne : {:.2f}", moyenne);
-    std::println("Mention : {}", uin::libelle(uin::mentionPour(moyenne)));
-
-    if (moyenne >= seuil) {
-      std::println("Admis");
-    } else {
-      std::println("Non admis");
-    }
-    return EXIT_SUCCESS;
+    afficherReleve(etudiant);
+  } catch (const std::exception &e) {
+    std::println(stderr, "Erreur : {}", e.what());
+    return EXIT_FAILURE;
   }
 
-  if (arguments[1] == "--seuil") {
-    if (arguments.size() < 4) {
-      std::println(stderr, "Usage : uincampus --seuil <moyenne> <seuil>");
-      return EXIT_FAILURE;
-    }
-    const double moyenne = std::stod(std::string(arguments[2]));
-    const int seuil = std::stoi(std::string(arguments[3]));
-
-    std::println("Mention : {}", uin::libelle(uin::mentionPour(moyenne)));
-    if (moyenne >= seuil) {
-      std::println("Admis");
-    } else {
-      std::println("Non admis");
-    }
-    return EXIT_SUCCESS;
-  }
-
-  std::println(stderr, "Option inconnue : {}", arguments[1]);
-  afficherAide();
-  return EXIT_FAILURE;
+  return EXIT_SUCCESS;
 }
