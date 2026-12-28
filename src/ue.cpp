@@ -28,4 +28,9 @@ UE::UE(std::string code, std::string intitule, int credits, double coefficient)
   }
 }
 
+// Constructeur principal : inchangé (chapitre 7)
+UE::UE(std::string code, std::string intitule, int credits)
+    : UE(std::move(code), std::move(intitule), credits,
+         static_cast<double>(credits)) {}
+
 } // namespace uin
