@@ -1,4 +1,4 @@
-// main.cpp — UIN-Campus, TP13 : polymorphisme et modes d'évaluation
+// main.cpp — UIN-Campus, TP14 : UE partagées et semestre
 #include <cstddef>
 #include <cstdlib>
 #include <exception>
@@ -6,6 +6,7 @@
 #include <memory>
 #include <print>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,27 +22,41 @@
 #include "uincampus/promotion.hpp"
 #include "uincampus/regles.hpp"
 #include "uincampus/saisie.hpp"
+#include "uincampus/semestre.hpp"
 #include "uincampus/ue.hpp"
 #include "uincampus/version.hpp"
 
-using uin::UE;
+[[nodiscard]] std::unique_ptr<uin::ModeEvaluation> saisirModeEvaluation() {
+  std::println(" Mode d'évaluation : 1. Examen seul  2. Contrôle continu + "
+               "examen  3. Moyenne de devoirs");
+  switch (uin::lireEntier(" Choix (1 à 3) : ", 1, 3)) {
+  case 1:
+    return std::make_unique<uin::ExamenSeul>();
+  case 2: {
+    const int pourcentage =
+        uin::lireEntier(" Poids du contrôle continu en % (10 à 90) : ", 10, 90);
+    return std::make_unique<uin::ControleContinuEtExamen>(pourcentage / 100.0);
+  }
+  default: {
+    const int nombre = uin::lireEntier(" Nombre de devoirs (2 à 10) : ", 2, 10);
+    return std::make_unique<uin::MoyenneDesDevoirs>(nombre);
+  }
+  }
+}
 
-// À ADAPTER : constructeur réel de UE
-UE saisirUE(int numero) {
+[[nodiscard]] uin::UE saisirUE(int numero) {
   std::println("\nUE {}", numero);
   std::string code = uin::lireTexteNonVide(" Code : ");
   std::string intitule = uin::lireTexteNonVide(" Intitulé : ");
-  const int credits = uin::lireEntier(" Crédits : ", 1, 30);
-  return UE{code, intitule, credits};
+  const int credits = uin::lireEntier(" Crédits (1 à 30) : ", 1, 30);
+  const int coefficient =
+      uin::lireEntier(" Coefficient (1 à 10, 0 = égal aux crédits) : ", 0, 10);
+  std::unique_ptr<uin::ModeEvaluation> evaluation = saisirModeEvaluation();
+  return uin::UE{
+      std::move(code), std::move(intitule), credits,
+      static_cast<double>(coefficient == 0 ? credits : coefficient),
+      std::move(evaluation)}; // unique_ptr converti en shared_ptr<const ...>
 }
-
-/// Une UE du semestre et son mode d'évaluation. Pour ce chapitre, main
-/// l'associe à l'UE dans une petite structure ; au chapitre 14, le mode
-/// deviendra un attribut de l'UE.
-struct UEPlanifiee {
-  uin::UE ue;
-  std::unique_ptr<uin::ModeEvaluation> evaluation; // mode quelconque, possédé
-};
 
 [[nodiscard]] uin::EtatCivil saisirEtatCivil() {
   return {
@@ -77,36 +92,18 @@ saisirMatricule(uin::Matricule::Generateur &generateur) {
   }
 }
 
-[[nodiscard]] std::unique_ptr<uin::ModeEvaluation> saisirModeEvaluation() {
-  std::println(" Mode d'évaluation : 1. Examen seul  2. Contrôle continu + "
-               "examen  3. Moyenne de devoirs");
-  switch (uin::lireEntier(" Choix (1 à 3) : ", 1, 3)) {
-  case 1:
-    return std::make_unique<uin::ExamenSeul>();
-  case 2: {
-    const int pourcentage =
-        uin::lireEntier(" Poids du contrôle continu en % (10 à 90) : ", 10, 90);
-    return std::make_unique<uin::ControleContinuEtExamen>(pourcentage / 100.0);
-  }
-  default: {
-    const int nombre = uin::lireEntier(" Nombre de devoirs (2 à 10) : ", 2, 10);
-    return std::make_unique<uin::MoyenneDesDevoirs>(nombre);
-  }
-  }
-}
-
 /// Saisit les notes d'épreuves d'une UE et renvoie sa note finale.
 /// Ne connaît aucun mode concret : elle demande le nombre d'épreuves et leurs
 /// libellés.
-[[nodiscard]] uin::Note saisirNoteFinale(const UEPlanifiee &planifiee) {
-  const auto &[ue, evaluation] = planifiee;
+[[nodiscard]] uin::Note saisirNoteFinale(const uin::UE &ue) {
+  const uin::ModeEvaluation &evaluation = ue.evaluation();
   std::vector<uin::Note> epreuves;
-  epreuves.reserve(evaluation->nombreEpreuves());
-  for (std::size_t k{0}; k < evaluation->nombreEpreuves(); ++k) {
+  epreuves.reserve(evaluation.nombreEpreuves());
+  for (std::size_t k{0}; k < evaluation.nombreEpreuves(); ++k) {
     epreuves.emplace_back(uin::lireNote(
-        std::format(" {} — {} : ", ue.code(), evaluation->libelleEpreuve(k))));
+        std::format(" {} — {} : ", ue.code(), evaluation.libelleEpreuve(k))));
   }
-  return evaluation->noteFinale(epreuves); // liaison dynamique
+  return ue.noteFinale(epreuves); // loi de Déméter
 }
 
 void afficherSignataire(std::string_view role, const uin::Personne &personne) {
@@ -118,7 +115,7 @@ void afficherAnnuaire(std::span<const uin::Personne *const> personnes) {
   std::println("Annuaire ({} personnes)", personnes.size());
   std::println("{:=<64}", "");
   for (const uin::Personne *p : personnes) {
-    std::println("{:<26}{}", p->statut(), p->nomComplet()); // liaison dynamique
+    std::println("{:<26}{}", p->statut(), p->nomComplet());
   }
 }
 
@@ -134,8 +131,8 @@ void afficherReleve(const uin::Etudiant &etudiant,
   std::println("{:-<72}", "");
 
   for (const auto &[ue, note] : etudiant.resultats()) {
-    std::println("{:<8} {:<30} {:>5} {:>8} {:>6.2f} {}", ue.code(),
-                 ue.intitule(), ue.coefficient(), ue.credits(), note,
+    std::println("{:<8} {:<30} {:>5} {:>8} {:>6.2f} {}", ue->code(),
+                 ue->intitule(), ue->coefficient(), ue->credits(), note,
                  note.estValidante() ? "Validée" : "Non validée");
   }
   std::println("{:-<72}", "");
@@ -145,7 +142,7 @@ void afficherReleve(const uin::Etudiant &etudiant,
     std::println("Moyenne : {:.2f}\nCrédits : {} / {}\nMention : {}",
                  uin::arrondir(etudiant.moyenne()), etudiant.creditsObtenus(),
                  etudiant.creditsInscrits(), etudiant.mention());
-    std::println("Meilleur résultat : {} ({:.2f})", meilleur.ue.code(),
+    std::println("Meilleur résultat : {} ({:.2f})", meilleur.ue->code(),
                  meilleur.note);
   }
 
@@ -189,20 +186,23 @@ int main(int argc, char *argv[]) {
     const uin::Administratif agent{saisirEtatCivil(), "Scolarité",
                                    uin::lireTexteNonVide(" Fonction : ")};
 
-    // 2. Programme du semestre : UE et modes d'évaluation
-    const int nbUE =
-        uin::lireEntier("Nombre d'UE du semestre (1 à 30) : ", 1, 30);
-    std::vector<UEPlanifiee> programme;
-    programme.reserve(static_cast<std::size_t>(nbUE));
+    // 2. Programme du semestre : UE partagées
+    uin::Semestre semestre{
+        uin::lireTexteNonVide("\nSemestre (ex. B2 Informatique — S3) : ")};
+    const int nbUE = uin::lireEntier("Nombre d'UE (1 à 30) : ", 1, 30);
     for (int i{1}; i <= nbUE; ++i) {
-      UE ue = saisirUE(i);
-      programme.push_back(UEPlanifiee{std::move(ue), saisirModeEvaluation()});
+      try {
+        semestre.ajouterUE(saisirUE(i));
+      } catch (const std::invalid_argument &e) {
+        std::println(stderr, " {} — UE ignorée", e.what());
+      }
     }
 
-    std::println("\nProgramme du semestre :");
-    for (const UEPlanifiee &p : programme) {
-      std::println(" {:<8} {:<30} {}", p.ue.code(), p.ue.intitule(),
-                   p.evaluation->description());
+    std::println("\nProgramme — {} ({} crédits)", semestre.libelle(),
+                 semestre.totalCredits());
+    for (const auto &ue : semestre.ues()) {
+      std::println(" {:<8} {:<30} {:>2} cr. {}", ue->code(), ue->intitule(),
+                   ue->credits(), ue->evaluation().description());
     }
 
     // 3. Générateur de matricules
@@ -210,7 +210,7 @@ int main(int argc, char *argv[]) {
         uin::lireEntier("Année d'inscription (2000 à 2100) : ", 2000, 2100);
     uin::Matricule::Generateur generateur{annee};
 
-    // 4. Étudiants : identité, puis note finale de chaque UE
+    // 4. Étudiants : identité, puis note finale de chaque UE partagée
     const int nbEtudiants =
         uin::lireEntier("\nNombre d'étudiants (1 à 100) : ", 1, 100);
 
@@ -223,8 +223,8 @@ int main(int argc, char *argv[]) {
           .prenom = uin::lireTexteNonVide(" Prénom : "),
       }};
 
-      for (const UEPlanifiee &planifiee : programme) {
-        etudiant.enregistrerResultat(planifiee.ue, saisirNoteFinale(planifiee));
+      for (const auto &ue : semestre.ues()) {
+        etudiant.enregistrerResultat(ue, saisirNoteFinale(*ue));
       }
 
       try {

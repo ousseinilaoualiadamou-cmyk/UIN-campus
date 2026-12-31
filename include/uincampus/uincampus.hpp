@@ -12,5 +12,6 @@
 #include "uincampus/personne.hpp"
 #include "uincampus/promotion.hpp"
 #include "uincampus/regles.hpp"
+#include "uincampus/semestre.hpp"
 #include "uincampus/ue.hpp"
 #include "uincampus/version.hpp"

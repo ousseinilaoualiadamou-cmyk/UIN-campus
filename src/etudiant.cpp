@@ -4,6 +4,8 @@
 #include <cassert>
 #include <format>
 #include <initializer_list>
+#include <memory>
+#include <stdexcept>
 #include <utility>
 
 namespace uin {
@@ -11,9 +13,7 @@ namespace uin {
 Etudiant::Etudiant(Identite identite)
     : Personne{EtatCivil{.nom = std::move(identite.nom),
                          .prenom = std::move(identite.prenom)}},
-      matricule_{std::move(identite.matricule)} {
-  // La validation du nom et du prénom est faite par Personne.
-}
+      matricule_{std::move(identite.matricule)} {}
 
 Etudiant::Etudiant(Identite identite,
                    std::initializer_list<ResultatUE> resultats)
@@ -23,9 +23,12 @@ Etudiant::Etudiant(Identite identite,
   }
 }
 
-void Etudiant::enregistrerResultat(UE ue, Note note) {
+void Etudiant::enregistrerResultat(std::shared_ptr<const UE> ue, Note note) {
+  if (!ue) {
+    throw std::invalid_argument("Etudiant::enregistrerResultat : UE absente");
+  }
   for (ResultatUE &resultat : resultats_) {
-    if (resultat.ue.code() == ue.code()) {
+    if (resultat.ue->code() == ue->code()) {
       resultat.note = note; // l'invariant « un résultat par UE » est préservé
       return;
     }
@@ -43,9 +46,9 @@ double Etudiant::moyenne() const {
 
   double sommePonderee{0.0};
   double sommeCoefficients{0.0};
-  for (const ResultatUE &resultat : resultats_) {
-    sommePonderee += resultat.note.valeur() * resultat.ue.coefficient();
-    sommeCoefficients += resultat.ue.coefficient();
+  for (const auto &[ue, note] : resultats_) {
+    sommePonderee += note.valeur() * ue->coefficient();
+    sommeCoefficients += ue->coefficient();
   }
   return sommePonderee / sommeCoefficients;
 }
@@ -54,7 +57,7 @@ int Etudiant::creditsObtenus() const {
   int total{0};
   for (const ResultatUE &resultat : resultats_) {
     if (resultat.note.estValidante()) {
-      total += resultat.ue.credits();
+      total += resultat.ue->credits();
     }
   }
   return total;
@@ -63,7 +66,7 @@ int Etudiant::creditsObtenus() const {
 int Etudiant::creditsInscrits() const {
   int total{0};
   for (const ResultatUE &resultat : resultats_) {
-    total += resultat.ue.credits();
+    total += resultat.ue->credits();
   }
   return total;
 }
