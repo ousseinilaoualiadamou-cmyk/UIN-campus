@@ -1,6 +1,7 @@
 #pragma once
 #include "uincampus/personne.hpp"
 #include <string>
+#include <string_view>
 
 namespace uin {
 
@@ -13,6 +14,10 @@ public:
 
   [[nodiscard]] const std::string &service() const { return service_; }
   [[nodiscard]] const std::string &fonction() const { return fonction_; }
+
+  [[nodiscard]] std::string_view statut() const override {
+    return "Personnel administratif";
+  }
 
 private:
   std::string service_;

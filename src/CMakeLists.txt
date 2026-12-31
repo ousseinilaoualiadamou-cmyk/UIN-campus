@@ -13,6 +13,7 @@ add_library(uincampus_core
     personne.cpp
     enseignant.cpp
     administratif.cpp
+    evaluation.cpp
 )
 
 add_library(uin::core ALIAS uincampus_core)

@@ -32,10 +32,13 @@ public:
   [[nodiscard]] Grade grade() const { return grade_; }
   [[nodiscard]] const std::string &specialite() const { return specialite_; }
 
-  /// Nom précédé du titre (« Dr Ibrahim Garba »). Masque Personne::nomComplet()
-  /// : à travers une Personne&, c'est la version sans titre qui s'exécute
-  /// (chapitre 13).
-  [[nodiscard]] std::string nomComplet() const;
+  /// Nom précédé du titre (« Dr Ibrahim Garba »). Redéfinit
+  /// Personne::nomComplet().
+  [[nodiscard]] std::string nomComplet() const override;
+
+  [[nodiscard]] std::string_view statut() const override {
+    return "Enseignant";
+  }
 
   /// Ajoute une UE aux enseignements assurés (sans effet si elle y est déjà).
   /// @throws std::invalid_argument si le code est vide

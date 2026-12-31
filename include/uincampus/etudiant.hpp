@@ -6,6 +6,7 @@
 #include "uincampus/ue.hpp"
 #include <initializer_list>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -37,6 +38,7 @@ public:
 
   [[nodiscard]] const Matricule &matricule() const { return matricule_; }
   // nom(), prenom(), nomComplet() : hérités de Personne
+  [[nodiscard]] std::string_view statut() const override { return "Étudiant"; }
 
   /// Enregistre la note obtenue dans une UE (remplace la note si l'UE est déjà
   /// présente). L'UE est un paramètre puits : passer un temporaire ou un
