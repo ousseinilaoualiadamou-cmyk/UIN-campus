@@ -8,7 +8,8 @@ add_library(uincampus_core
     note.cpp
     ue.cpp
     etudiant.cpp
-    promotion.cpp   # ajouté (9.24.5)
+    promotion.cpp
+    matricule.cpp   # TP10 (10.18.6)
 )
 
 add_library(uin::core ALIAS uincampus_core)

@@ -1,55 +1,73 @@
 #pragma once
+#include "uincampus/matricule.hpp"
 #include "uincampus/note.hpp"
 #include "uincampus/regles.hpp"
 #include "uincampus/ue.hpp"
 #include <initializer_list>
 #include <string>
+#include <type_traits>
 #include <vector>
+
 namespace uin {
-/// Identité civile d'un étudiant (agrégat : à initialiser avec des
-/// initialiseurs désignés).
+
+/// Identité d'un étudiant. Le matricule est un type fort : il est forcément
+/// bien formé.
 struct Identite {
-  std::string matricule;
+  Matricule matricule;
   std::string nom;
   std::string prenom;
 };
-/// Note obtenue par un étudiant dans une UE.
+
+/// Une UE et la note obtenue dans cette UE.
 struct ResultatUE {
   UE ue;
   Note note;
 };
+
 /// Étudiant inscrit à l'UIN.
-/// Invariants : matricule, nom et prénom non vides ; au plus un résultat par
-/// code d'UE.
+/// Invariants : nom et prénom non vides ; au plus un résultat par code d'UE.
 class Etudiant {
 public:
-  /// @throws std::invalid_argument si le matricule, le nom ou le prénom est
-  /// vide
+  /// @throws std::invalid_argument si le nom ou le prénom est vide
   explicit Etudiant(Identite identite);
-  /// Étudiant et ses premiers résultats (un résultat en double remplace le
-  /// précédent).
-  /// @throws std::invalid_argument si l'identité est invalide
+
+  /// Constructeur à liste : crée un étudiant avec ses résultats en une
+  /// instruction.
   Etudiant(Identite identite, std::initializer_list<ResultatUE> resultats);
+
   [[nodiscard]] const std::string &matricule() const {
-    return identite_.matricule;
+    return identite_.matricule.texte();
   }
   [[nodiscard]] const std::string &nom() const { return identite_.nom; }
   [[nodiscard]] const std::string &prenom() const { return identite_.prenom; }
   [[nodiscard]] std::string nomComplet() const;
+
+  /// Enregistre la note obtenue dans une UE (remplace la note si l'UE est déjà
+  /// présente). L'UE est un paramètre puits : passer un temporaire ou un
+  /// std::move évite la copie.
   void enregistrerResultat(UE ue, Note note);
-  [[nodiscard]] const std::vector<ResultatUE> &resultats() const {
-    return resultats_;
-  }
+
   [[nodiscard]] bool aDesResultats() const { return !resultats_.empty(); }
-  /// @pre aDesResultats()
+
+  /// Moyenne pondérée par les coefficients des UE. Précondition :
+  /// aDesResultats().
   [[nodiscard]] double moyenne() const;
-  [[nodiscard]] int creditsObtenus() const;
-  [[nodiscard]] int creditsInscrits() const;
-  /// @pre aDesResultats()
   [[nodiscard]] Mention mention() const;
+
+  /// Crédits des UE validées (note validante).
+  [[nodiscard]] int creditsObtenus() const;
+  /// Crédits de toutes les UE où l'étudiant a un résultat.
+  [[nodiscard]] int creditsInscrits() const;
 
 private:
   Identite identite_;
   std::vector<ResultatUE> resultats_;
 };
+
+// Le filet de sécurité : Matricule et Etudiant doivent rester déplaçables sans
+// exception.
+static_assert(std::is_nothrow_move_constructible_v<Matricule>);
+static_assert(std::is_nothrow_move_constructible_v<Etudiant>);
+static_assert(std::is_nothrow_move_assignable_v<Etudiant>);
+
 } // namespace uin

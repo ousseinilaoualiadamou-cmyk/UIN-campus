@@ -9,21 +9,19 @@
 namespace uin {
 
 Etudiant::Etudiant(Identite identite) : identite_{std::move(identite)} {
-  if (identite_.matricule.empty()) {
-    throw std::invalid_argument("Étudiant : le matricule est obligatoire");
-  }
+  // Le matricule est déjà valide : c'est Matricule qui le garantit.
   if (identite_.nom.empty() || identite_.prenom.empty()) {
     throw std::invalid_argument(
         std::format("Étudiant {} : le nom et le prénom sont obligatoires",
-                    identite_.matricule));
+                    identite_.matricule.texte()));
   }
 }
 
 Etudiant::Etudiant(Identite identite,
                    std::initializer_list<ResultatUE> resultats)
     : Etudiant(std::move(identite)) {
-  for (const auto &[ue, note] : resultats) {
-    enregistrerResultat(ue, note);
+  for (const ResultatUE &resultat : resultats) {
+    enregistrerResultat(resultat.ue, resultat.note);
   }
 }
 
@@ -47,33 +45,28 @@ double Etudiant::moyenne() const {
   double sommePonderee{0.0};
   double sommeCoefficients{0.0};
 
-  for (const auto &[ue, note] : resultats_) {
-    sommePonderee += note.valeur() * ue.coefficient();
-    sommeCoefficients += ue.coefficient();
+  for (const ResultatUE &resultat : resultats_) {
+    sommePonderee += resultat.note.valeur() * resultat.ue.coefficient();
+    sommeCoefficients += resultat.ue.coefficient();
   }
-
   return sommePonderee / sommeCoefficients;
 }
 
 int Etudiant::creditsObtenus() const {
   int total{0};
-
-  for (const auto &[ue, note] : resultats_) {
-    if (note.estValidante()) {
-      total += ue.credits();
+  for (const ResultatUE &resultat : resultats_) {
+    if (resultat.note.estValidante()) {
+      total += resultat.ue.credits();
     }
   }
-
   return total;
 }
 
 int Etudiant::creditsInscrits() const {
   int total{0};
-
-  for (const auto &resultat : resultats_) {
+  for (const ResultatUE &resultat : resultats_) {
     total += resultat.ue.credits();
   }
-
   return total;
 }
 
