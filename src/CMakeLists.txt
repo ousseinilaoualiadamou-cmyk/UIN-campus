@@ -15,6 +15,8 @@ add_library(uincampus_core
     administratif.cpp
     evaluation.cpp
     semestre.cpp
+    csv.cpp
+    persistence.cpp
 )
 
 add_library(uin::core ALIAS uincampus_core)
@@ -27,4 +29,6 @@ target_include_directories(uincampus_core
 target_link_libraries(uincampus_core
     PUBLIC
         uincampus_options
+    PRIVATE
+        nlohmann_json::nlohmann_json
 )
