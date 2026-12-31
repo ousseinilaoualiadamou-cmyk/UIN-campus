@@ -1,8 +1,10 @@
 #pragma once
 #include "uincampus/regles.hpp"
 #include <compare>
+#include <expected>
 #include <format>
 #include <iosfwd>
+#include <string>
 
 namespace uin {
 
@@ -17,7 +19,8 @@ public:
   /// @throws std::invalid_argument si le barème ou la note obtenue sont
   /// invalides
   [[nodiscard]] static Note depuisBareme(double valeur, double bareme);
-
+  /// Version sans exception du constructeur : la note, ou le message d'erreur.
+  [[nodiscard]] static std::expected<Note, std::string> essayer(double valeur);
   [[nodiscard]] double valeur() const { return valeur_; }
   [[nodiscard]] bool estValidante() const { return valeur_ >= seuilValidation; }
   [[nodiscard]] Mention mention() const { return mentionPour(valeur_); }

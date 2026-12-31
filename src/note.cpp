@@ -1,5 +1,7 @@
 #include "uincampus/note.hpp"
 #include <cmath>
+#include <expected>
+#include <format>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -8,20 +10,29 @@ namespace uin {
 
 namespace {
 
-/// Vrai si la valeur est dans [noteMin ; noteMax]. Rejette aussi NaN, car toute
-/// comparaison avec NaN est fausse.
+/// Vrai si la valeur est dans [noteMin ; noteMax]. Rejette aussi NaN.
 bool dansBareme(double valeur) {
   return valeur >= noteMin && valeur <= noteMax;
+}
+
+std::string messageNoteInvalide(double valeur) {
+  return std::format("Note invalide : {} (attendu entre {} et {})", valeur,
+                     noteMin, noteMax);
 }
 
 } // namespace
 
 Note::Note(double valeur) : valeur_{valeur} {
   if (!dansBareme(valeur_)) {
-    throw std::invalid_argument("Note hors barème : " + std::to_string(valeur) +
-                                " (attendu entre " + std::to_string(noteMin) +
-                                " et " + std::to_string(noteMax) + ")");
+    throw std::invalid_argument(messageNoteInvalide(valeur_));
   }
+}
+
+std::expected<Note, std::string> Note::essayer(double valeur) {
+  if (!dansBareme(valeur)) {
+    return std::unexpected(messageNoteInvalide(valeur));
+  }
+  return Note{valeur};
 }
 
 Note Note::depuisBareme(double valeur, double bareme) {

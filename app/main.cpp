@@ -1,4 +1,4 @@
-// main.cpp — UIN-Campus, TP14 : UE partagées et semestre
+// main.cpp — UIN-Campus, TP15 : gestion des erreurs
 #include <cstddef>
 #include <cstdlib>
 #include <exception>
@@ -15,6 +15,7 @@
 #include "uincampus/administratif.hpp"
 #include "uincampus/calculs.hpp"
 #include "uincampus/enseignant.hpp"
+#include "uincampus/erreurs.hpp"
 #include "uincampus/etudiant.hpp"
 #include "uincampus/evaluation.hpp"
 #include "uincampus/matricule.hpp"
@@ -52,10 +53,9 @@
   const int coefficient =
       uin::lireEntier(" Coefficient (1 à 10, 0 = égal aux crédits) : ", 0, 10);
   std::unique_ptr<uin::ModeEvaluation> evaluation = saisirModeEvaluation();
-  return uin::UE{
-      std::move(code), std::move(intitule), credits,
-      static_cast<double>(coefficient == 0 ? credits : coefficient),
-      std::move(evaluation)}; // unique_ptr converti en shared_ptr<const ...>
+  return uin::UE{std::move(code), std::move(intitule), credits,
+                 static_cast<double>(coefficient == 0 ? credits : coefficient),
+                 std::move(evaluation)};
 }
 
 [[nodiscard]] uin::EtatCivil saisirEtatCivil() {
@@ -93,8 +93,6 @@ saisirMatricule(uin::Matricule::Generateur &generateur) {
 }
 
 /// Saisit les notes d'épreuves d'une UE et renvoie sa note finale.
-/// Ne connaît aucun mode concret : elle demande le nombre d'épreuves et leurs
-/// libellés.
 [[nodiscard]] uin::Note saisirNoteFinale(const uin::UE &ue) {
   const uin::ModeEvaluation &evaluation = ue.evaluation();
   std::vector<uin::Note> epreuves;
@@ -103,7 +101,7 @@ saisirMatricule(uin::Matricule::Generateur &generateur) {
     epreuves.emplace_back(uin::lireNote(
         std::format(" {} — {} : ", ue.code(), evaluation.libelleEpreuve(k))));
   }
-  return ue.noteFinale(epreuves); // loi de Déméter
+  return ue.noteFinale(epreuves);
 }
 
 void afficherSignataire(std::string_view role, const uin::Personne &personne) {
@@ -193,7 +191,7 @@ int main(int argc, char *argv[]) {
     for (int i{1}; i <= nbUE; ++i) {
       try {
         semestre.ajouterUE(saisirUE(i));
-      } catch (const std::invalid_argument &e) {
+      } catch (const uin::ConflitDonnees &e) {
         std::println(stderr, " {} — UE ignorée", e.what());
       }
     }
@@ -229,8 +227,8 @@ int main(int argc, char *argv[]) {
 
       try {
         promotion.inscrire(std::move(etudiant));
-      } catch (const std::exception &e) {
-        std::println(stderr, "  {} — étudiant ignoré", e.what());
+      } catch (const uin::ConflitDonnees &e) {
+        std::println(stderr, " {} — étudiant ignoré", e.what());
       }
     }
 
@@ -246,8 +244,14 @@ int main(int argc, char *argv[]) {
     }
     afficherAnnuaire(annuaire);
 
-  } catch (const std::exception &e) {
+  } catch (const uin::SaisieInterrompue &e) {
+    std::println(stderr, "\n{}", e.what());
+    return 2;
+  } catch (const uin::ErreurUIN &e) {
     std::println(stderr, "Erreur : {}", e.what());
+    return EXIT_FAILURE;
+  } catch (const std::exception &e) {
+    std::println(stderr, "Erreur inattendue : {}", e.what());
     return EXIT_FAILURE;
   }
 
