@@ -27,7 +27,7 @@ void Promotion::inscrire(Etudiant etudiant) {
     throw std::length_error(std::format(
         "{} : effectif maximal atteint ({} étudiants)", nom_, effectifMax));
   }
-  if (estInscrit(etudiant.matricule())) {
+  if (estInscrit(etudiant.matricule().texte())) {
     throw std::invalid_argument(std::format(
         "Le matricule {} est déjà inscrit en {}", etudiant.matricule(), nom_));
   }
@@ -40,7 +40,7 @@ bool Promotion::estInscrit(std::string_view matricule) const {
 
 const Etudiant *Promotion::chercher(std::string_view matricule) const {
   for (const Etudiant &e : etudiants_) {
-    if (e.matricule() == matricule) {
+    if (e.matricule() == matricule) { // Matricule == string_view
       return &e;
     }
   }

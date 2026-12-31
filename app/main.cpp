@@ -1,6 +1,7 @@
-// main.cpp — TP10 UIN-Campus (C++23)
+// main.cpp — UIN-Campus, saisie d'une promotion (TP10-11)
 #include <cstddef>
 #include <cstdlib>
+#include <exception>
 #include <format>
 #include <print>
 #include <stdexcept>
@@ -12,25 +13,21 @@
 #include "uincampus/etudiant.hpp"
 #include "uincampus/matricule.hpp"
 #include "uincampus/promotion.hpp"
+#include "uincampus/regles.hpp"
 #include "uincampus/saisie.hpp"
 #include "uincampus/ue.hpp"
 #include "uincampus/version.hpp"
 
 using uin::UE;
 
-// À ADAPTER : constructeur réel de UE (voir la commande grep plus bas)
+// À ADAPTER : constructeur réel de UE (voir la commande grep de la section
+// précédente)
 UE saisirUE(int numero) {
   std::println("\nUE {}", numero);
   std::string code = uin::lireTexteNonVide(" Code : ");
   std::string intitule = uin::lireTexteNonVide(" Intitulé : ");
   const int credits = uin::lireEntier(" Crédits : ", 1, 30);
   return UE{code, intitule, credits};
-}
-
-// À ADAPTER : version simplifiée, à remplacer par ton relevé complet
-void afficherReleve(const uin::Etudiant &e) {
-  std::println("{} — moyenne {:.2f} — {}", e.nomComplet(),
-               uin::arrondir(e.moyenne()), uin::libelle(e.mention()));
 }
 
 /// Saisit un matricule : Entrée = attribution automatique, sinon format
@@ -42,7 +39,7 @@ saisirMatricule(uin::Matricule::Generateur &generateur) {
         uin::lireTexte(" Matricule (Entrée = attribution automatique) : ");
     if (saisie.empty()) {
       uin::Matricule attribue = generateur.suivant();
-      std::println(" → matricule attribué : {}", attribue.texte());
+      std::println(" → matricule attribué : {}", attribue);
       return attribue;
     }
     if (uin::Matricule::estValide(saisie)) {
@@ -53,6 +50,32 @@ saisirMatricule(uin::Matricule::Generateur &generateur) {
   }
 }
 
+void afficherReleve(const uin::Etudiant &etudiant) {
+  std::println("\n{:=<72}", "");
+  std::println("Relevé de notes — {} ({})", etudiant.nomComplet(),
+               etudiant.matricule());
+  std::println("{:=<72}", "");
+  std::println("{:<8} {:<30} {:>5} {:>8} {:>6} {}", "Code", "Intitulé", "Coef",
+               "Crédits", "Note", "Statut");
+  std::println("{:-<72}", "");
+
+  for (const auto &[ue, note] : etudiant.resultats()) {
+    std::println("{:<8} {:<30} {:>5} {:>8} {:>6.2f} {}", ue.code(),
+                 ue.intitule(), ue.coefficient(), ue.credits(), note,
+                 note.estValidante() ? "Validée" : "Non validée");
+  }
+  std::println("{:-<72}", "");
+
+  if (etudiant.aDesResultats()) {
+    const auto &meilleur = etudiant.meilleurResultat();
+    std::println("Moyenne : {:.2f}\nCrédits : {} / {}\nMention : {}",
+                 uin::arrondir(etudiant.moyenne()), etudiant.creditsObtenus(),
+                 etudiant.creditsInscrits(), etudiant.mention());
+    std::println("Meilleur résultat : {} ({:.2f})", meilleur.ue.code(),
+                 meilleur.note);
+  }
+}
+
 void afficherClassement(const uin::Promotion &promotion) {
   std::println("\n{:=<64}", "");
   std::println("Classement — {} ({} étudiant(s))", promotion.nom(),
@@ -60,9 +83,8 @@ void afficherClassement(const uin::Promotion &promotion) {
   std::println("{:=<64}", "");
 
   for (const auto &[rang, etudiant] : promotion.classement()) {
-    std::println("{:>3}. {:<32} {:>6.2f} {}", rang, etudiant->nomComplet(),
-                 uin::arrondir(etudiant->moyenne()),
-                 uin::libelle(etudiant->mention()));
+    std::println("{:>3}. {:<32} {:>6.2f} {:<12}", rang, etudiant->nomComplet(),
+                 uin::arrondir(etudiant->moyenne()), etudiant->mention());
   }
 }
 
