@@ -1,6 +1,7 @@
 #pragma once
 #include "uincampus/matricule.hpp"
 #include "uincampus/note.hpp"
+#include "uincampus/personne.hpp"
 #include "uincampus/regles.hpp"
 #include "uincampus/ue.hpp"
 #include <initializer_list>
@@ -10,8 +11,7 @@
 
 namespace uin {
 
-/// Identité d'un étudiant. Le matricule est un type fort : il est forcément
-/// bien formé.
+/// Identité d'un étudiant : données passées au constructeur.
 struct Identite {
   Matricule matricule;
   std::string nom;
@@ -25,8 +25,8 @@ struct ResultatUE {
 };
 
 /// Étudiant inscrit à l'UIN.
-/// Invariants : nom et prénom non vides ; au plus un résultat par code d'UE.
-class Etudiant {
+/// Invariants : ceux de Personne ; au plus un résultat par code d'UE.
+class Etudiant : public Personne {
 public:
   /// @throws std::invalid_argument si le nom ou le prénom est vide
   explicit Etudiant(Identite identite);
@@ -35,12 +35,8 @@ public:
   /// instruction.
   Etudiant(Identite identite, std::initializer_list<ResultatUE> resultats);
 
-  [[nodiscard]] const Matricule &matricule() const {
-    return identite_.matricule;
-  }
-  [[nodiscard]] const std::string &nom() const { return identite_.nom; }
-  [[nodiscard]] const std::string &prenom() const { return identite_.prenom; }
-  [[nodiscard]] std::string nomComplet() const;
+  [[nodiscard]] const Matricule &matricule() const { return matricule_; }
+  // nom(), prenom(), nomComplet() : hérités de Personne
 
   /// Enregistre la note obtenue dans une UE (remplace la note si l'UE est déjà
   /// présente). L'UE est un paramètre puits : passer un temporaire ou un
@@ -69,7 +65,7 @@ public:
   [[nodiscard]] int creditsInscrits() const;
 
 private:
-  Identite identite_;
+  Matricule matricule_;
   std::vector<ResultatUE> resultats_;
 };
 

@@ -1,17 +1,20 @@
-// main.cpp — UIN-Campus, saisie d'une promotion (TP10-11)
+// main.cpp — UIN-Campus, TP12 : hiérarchie Personne
 #include <cstddef>
 #include <cstdlib>
 #include <exception>
 #include <format>
 #include <print>
-#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "uincampus/administratif.hpp"
 #include "uincampus/calculs.hpp"
+#include "uincampus/enseignant.hpp"
 #include "uincampus/etudiant.hpp"
 #include "uincampus/matricule.hpp"
+#include "uincampus/personne.hpp"
 #include "uincampus/promotion.hpp"
 #include "uincampus/regles.hpp"
 #include "uincampus/saisie.hpp"
@@ -20,14 +23,27 @@
 
 using uin::UE;
 
-// À ADAPTER : constructeur réel de UE (voir la commande grep de la section
-// précédente)
+// À ADAPTER : constructeur réel de UE
 UE saisirUE(int numero) {
   std::println("\nUE {}", numero);
   std::string code = uin::lireTexteNonVide(" Code : ");
   std::string intitule = uin::lireTexteNonVide(" Intitulé : ");
   const int credits = uin::lireEntier(" Crédits : ", 1, 30);
   return UE{code, intitule, credits};
+}
+
+[[nodiscard]] uin::EtatCivil saisirEtatCivil() {
+  return {
+      .nom = uin::lireTexteNonVide(" Nom : "),
+      .prenom = uin::lireTexteNonVide(" Prénom : "),
+  };
+}
+
+[[nodiscard]] uin::Grade saisirGrade() {
+  std::println(" 1. Assistant  2. Maître-assistant  3. Maître de conférences  "
+               "4. Professeur");
+  return static_cast<uin::Grade>(uin::lireEntier(" Grade (1 à 4) : ", 1, 4) -
+                                 1);
 }
 
 /// Saisit un matricule : Entrée = attribution automatique, sinon format
@@ -50,7 +66,15 @@ saisirMatricule(uin::Matricule::Generateur &generateur) {
   }
 }
 
-void afficherReleve(const uin::Etudiant &etudiant) {
+/// Affiche le rôle et le nom d'un signataire, quel que soit son type de
+/// personne.
+void afficherSignataire(std::string_view role, const uin::Personne &personne) {
+  std::println("{:<26}{}", role, personne.nomComplet());
+}
+
+void afficherReleve(const uin::Etudiant &etudiant,
+                    const uin::Enseignant &responsable,
+                    const uin::Administratif &agent) {
   std::println("\n{:=<72}", "");
   std::println("Relevé de notes — {} ({})", etudiant.nomComplet(),
                etudiant.matricule());
@@ -74,12 +98,19 @@ void afficherReleve(const uin::Etudiant &etudiant) {
     std::println("Meilleur résultat : {} ({:.2f})", meilleur.ue.code(),
                  meilleur.note);
   }
+
+  std::println("{:-<72}", "");
+  afficherSignataire("Visa du responsable :", responsable);
+  afficherSignataire("Établi par :", agent);
 }
 
-void afficherClassement(const uin::Promotion &promotion) {
+void afficherClassement(const uin::Promotion &promotion,
+                        const uin::Enseignant &responsable) {
   std::println("\n{:=<64}", "");
   std::println("Classement — {} ({} étudiant(s))", promotion.nom(),
                promotion.effectif());
+  std::println("Responsable : {} ({})", responsable.nomComplet(),
+               responsable.grade());
   std::println("{:=<64}", "");
 
   for (const auto &[rang, etudiant] : promotion.classement()) {
@@ -97,7 +128,18 @@ int main(int argc, char *argv[]) {
 
     uin::Promotion promotion{uin::lireTexteNonVide("Nom de la promotion : ")};
 
-    // 1. Les UE du semestre, saisies une seule fois
+    // 1. Responsable pédagogique et agent de scolarité
+    std::println("\nResponsable pédagogique");
+    uin::EtatCivil etatCivilResponsable = saisirEtatCivil();
+    const uin::Grade grade = saisirGrade();
+    const uin::Enseignant responsable{std::move(etatCivilResponsable), grade,
+                                      uin::lireTexteNonVide(" Spécialité : ")};
+
+    std::println("\nAgent de scolarité");
+    const uin::Administratif agent{saisirEtatCivil(), "Scolarité",
+                                   uin::lireTexteNonVide(" Fonction : ")};
+
+    // 2. Les UE du semestre, saisies une seule fois
     const int nbUE =
         uin::lireEntier("Nombre d'UE du semestre (1 à 30) : ", 1, 30);
     std::vector<UE> ues;
@@ -106,12 +148,12 @@ int main(int argc, char *argv[]) {
       ues.push_back(saisirUE(i));
     }
 
-    // 2. Générateur de matricules : créé une fois, injecté dans la saisie
+    // 3. Générateur de matricules : créé une fois, injecté dans la saisie
     const int annee =
         uin::lireEntier("Année d'inscription (2000 à 2100) : ", 2000, 2100);
     uin::Matricule::Generateur generateur{annee};
 
-    // 3. Les étudiants et leurs notes
+    // 4. Les étudiants et leurs notes
     const int nbEtudiants =
         uin::lireEntier("\nNombre d'étudiants (1 à 100) : ", 1, 100);
 
@@ -137,11 +179,11 @@ int main(int argc, char *argv[]) {
       }
     }
 
-    // 4. Relevés individuels et classement
+    // 5. Relevés individuels et classement
     for (const uin::Etudiant &e : promotion.etudiants()) {
-      afficherReleve(e);
+      afficherReleve(e, responsable, agent);
     }
-    afficherClassement(promotion);
+    afficherClassement(promotion, responsable);
 
   } catch (const std::exception &e) {
     std::println(stderr, "Erreur : {}", e.what());

@@ -1,0 +1,66 @@
+// experiences/losange.cpp — TP12 partie A : le losange et l'héritage virtuel
+#include <print>
+#include <string>
+#include <utility>
+
+class Personne {
+public:
+    explicit Personne(std::string nom) : nom_{std::move(nom)}
+    {
+        std::println(" Personne({})", nom_);
+    }
+    [[nodiscard]] const std::string& nom() const { return nom_; }
+
+private:
+    std::string nom_;
+};
+
+// Étape 3 : « virtual » ajouté devant Personne (étape 1 : « public Personne »)
+class Etudiant : public virtual Personne {
+public:
+    Etudiant(std::string nom, std::string matricule)
+        : Personne{std::move(nom)}, matricule_{std::move(matricule)}
+    {
+        std::println(" Etudiant({})", matricule_);
+    }
+    [[nodiscard]] const std::string& matricule() const { return matricule_; }
+
+private:
+    std::string matricule_;
+};
+
+class Employe : public virtual Personne {
+public:
+    Employe(std::string nom, long long indemnite)
+        : Personne{std::move(nom)}, indemnite_{indemnite}
+    {
+        std::println(" Employe({} F)", indemnite_);
+    }
+    [[nodiscard]] long long indemnite() const { return indemnite_; }
+
+private:
+    long long indemnite_;
+};
+
+class Moniteur : public Etudiant, public Employe {
+public:
+    Moniteur(const std::string& nom, std::string matricule, long long indemnite,
+             std::string ue)
+        : Personne{nom},   // obligatoire : la base virtuelle est construite par la classe la plus dérivée
+          Etudiant{nom, std::move(matricule)},
+          Employe{nom, indemnite},
+          ueEncadree_{std::move(ue)}
+    {
+        std::println(" Moniteur({})", ueEncadree_);
+    }
+
+private:
+    std::string ueEncadree_;
+};
+
+int main()
+{
+    Moniteur m{"Garba", "UIN-2026-042", 45'000, "INF201"};
+    std::println("sizeof(Moniteur) = {}", sizeof(Moniteur));
+    std::println("{}", m.nom());   // décommentez pour l'étape 2 (erreur d'ambiguïté avant virtual)
+}
